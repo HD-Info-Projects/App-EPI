@@ -1,0 +1,44 @@
+dados/*.db*
+dados/senhas_provisorias.csv
+
+# Dependências
+node_modules/
+
+# Variáveis de ambiente
+.env
+.env.*
+!.env.example
+
+# Dados dos funcionários
+dados/
+data/
+backups/
+
+# Banco de dados
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+
+# Certificados e chaves
+*.pem
+*.key
+*.pfx
+*.p12
+
+# Logs
+*.log
+logs/
+
+# Arquivos temporários
+*.zip
+*.tmp
+.DS_Store
+
+# IDE
+.vscode/
+.idea/
+
+# Testes
+coverage/

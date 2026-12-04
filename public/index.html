@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#020069">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<title>HD Info · Entrega de EPI</title>
+<style>
+:root{--navy:#020069;--blue:#4595f8;--gray:#5f6368;--bg:#f3f4f9;--ok:#137333;--warn:#b26a00;--err:#b00020}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#1b1b1f;font-size:16px}
+header.top{background:#fff;border-bottom:3px solid var(--navy);padding:10px 16px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:5}
+header.top img{height:36px}header.top .who{margin-left:auto;font-size:13px;color:var(--gray);text-align:right}
+header.top button{margin-left:8px}
+main{max-width:760px;margin:0 auto;padding:16px}
+.card{background:#fff;border-radius:14px;padding:16px;margin-bottom:14px;box-shadow:0 1px 3px #0001}
+h1{font-size:20px;color:var(--navy);margin:4px 0 12px}h2{font-size:17px;color:var(--navy);margin:0 0 10px}
+label{display:block;font-size:14px;color:var(--gray);margin:10px 0 4px}
+input,select{width:100%;font-size:17px;padding:11px 12px;border:1px solid #c9ccd6;border-radius:10px;background:#fff}
+input:focus,select:focus{outline:2px solid var(--blue);border-color:transparent}
+button{font-size:16px;padding:12px 16px;border-radius:10px;border:0;background:var(--navy);color:#fff;cursor:pointer;font-weight:600}
+button.sec{background:#e7e9f3;color:var(--navy)}button.danger{background:#fde8ea;color:var(--err)}button.small{font-size:14px;padding:7px 11px}
+button:disabled{opacity:.5}button.full{width:100%;margin-top:14px}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1;min-width:140px}
+.msg{padding:10px 12px;border-radius:10px;margin:10px 0;font-size:15px}.msg.err{background:#fde8ea;color:var(--err)}.msg.ok{background:#e6f4ea;color:var(--ok)}.msg.info{background:#e8f0fe;color:#1a4fa0}
+.tabs{display:flex;gap:6px;overflow-x:auto;margin-bottom:12px}.tabs button{background:#fff;color:var(--navy);border:1px solid #d5d8e5;white-space:nowrap}.tabs button.on{background:var(--navy);color:#fff}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{overflow-wrap:anywhere;text-align:left;padding:8px 6px;border-bottom:1px solid #eceef4;vertical-align:top}th{color:var(--gray);font-weight:600;font-size:13px}
+.tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:20px;font-weight:600}.tag.pendente{background:#fff4e5;color:var(--warn)}.tag.assinada{background:#e6f4ea;color:var(--ok)}.tag.cancelada{background:#eee;color:#777}
+.item{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #eee}
+.sig-wrap{border:2px dashed #b9bdd0;border-radius:12px;background:#fff;touch-action:none;position:relative}
+.sig-wrap canvas{width:100%;height:190px;display:block}
+.sig-wrap span{position:absolute;bottom:8px;left:12px;font-size:12px;color:#999;pointer-events:none}
+.photo{display:flex;gap:12px;align-items:center}.photo img{width:96px;height:96px;border-radius:12px;object-fit:cover;background:#eee}
+.check{display:flex;gap:10px;align-items:flex-start;margin:12px 0}.check input{width:24px;height:24px;flex:none;margin-top:2px}
+.termo{font-size:14px;line-height:1.45;max-height:220px;overflow:auto;background:#f7f8fc;border-radius:10px;padding:10px 12px}
+.list-sel{max-height:300px;overflow:auto;border:1px solid #e1e3ec;border-radius:10px}.list-sel label{display:flex;gap:10px;align-items:center;margin:0;padding:9px 10px;border-bottom:1px solid #f0f1f6;color:#1b1b1f}.list-sel input{width:20px;height:20px}
+.epi-line{display:grid;grid-template-columns:1fr 70px 160px;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid #f0f1f6}
+.epi-line label{margin:0;color:#1b1b1f;display:flex;gap:8px;align-items:center}.epi-line input[type=checkbox]{width:20px;height:20px}
+.pin{letter-spacing:8px;text-align:center;font-size:24px}
+.muted{color:var(--gray);font-size:14px}.hide{display:none!important}
+.modal{position:fixed;inset:0;background:#0007;display:flex;align-items:center;justify-content:center;padding:16px;z-index:20}.modal .card{max-width:420px;width:100%}
+.big{font-size:30px;letter-spacing:6px;text-align:center;font-weight:700;color:var(--navy);margin:10px 0}
+</style>
+</head>
+<body>
+<header class="top"><img src="/logo.png" alt="HD Info"><div class="who" id="who"></div></header>
+<main id="app"></main>
+
+<script>
+'use strict';
+const $ = (s, el = document) => el.querySelector(s);
+const app = $('#app');
+const IS_ADMIN = location.pathname.startsWith('/admin');
+const MOTIVOS = { A: 'A – Admissão', R: 'R – Reposição', D: 'D – Desgaste/dano', P: 'P – Perda', V: 'V – CA vencido' };
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const br = (iso) => iso ? iso.slice(0, 10).split('-').reverse().join('/') : '';
+const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+
+async function api(path, opts = {}) {
+  const r = await fetch(path, { method: opts.method || (opts.body ? 'POST' : 'GET'), headers: opts.body ? { 'Content-Type': 'application/json' } : {}, body: opts.body ? JSON.stringify(opts.body) : undefined, credentials: 'same-origin' });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(data.erro || 'Erro de conexão.'), { status: r.status });
+  return data;
+}
+function msg(el, text, kind = 'err') { el.innerHTML = text ? `<div class="msg ${kind}">${esc(text)}</div>` : ''; }
+function setWho(nome) {
+  $('#who').innerHTML = nome ? `${esc(nome)}<br><button class="sec small" id="sair">Sair</button>` : '';
+  if (nome) $('#sair').onclick = async () => { await api('/api/logout', { body: {} }); location.reload(); };
+}
+function modal(html) {
+  const m = document.createElement('div'); m.className = 'modal'; m.innerHTML = `<div class="card">${html}</div>`;
+  document.body.appendChild(m); return m;
+}
+
+// ================= FUNCIONÁRIO =================
+function telaLoginFunc() {
+  setWho('');
+  app.innerHTML = `<div class="card"><h1>Recebimento de EPI</h1>
+    <p class="muted">Entre com seu CPF e sua senha de 6 números.</p>
+    <label>CPF</label><input id="cpf" inputmode="numeric" autocomplete="username" placeholder="000.000.000-00">
+    <label>Senha</label><input id="pin" class="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password">
+    <div id="m"></div><button class="full" id="ok">Entrar</button>
+    <p class="muted" style="margin-top:14px">Esqueceu a senha? Peça uma nova senha provisória ao responsável da HD Info.</p></div>`;
+  const cpf = $('#cpf');
+  cpf.oninput = () => { let d = cpf.value.replace(/\D/g, '').slice(0, 11); cpf.value = d.replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d{1,2})$/, '$1-$2'); };
+  const go = async () => {
+    $('#ok').disabled = true;
+    try { const r = await api('/api/func/login', { body: { cpf: cpf.value, pin: $('#pin').value } }); r.trocar_pin ? telaTrocarPin(r.nome) : telaEntregas(r.nome); }
+    catch (e) { msg($('#m'), e.message); } finally { $('#ok') && ($('#ok').disabled = false); }
+  };
+  $('#ok').onclick = go; $('#pin').onkeydown = (e) => { if (e.key === 'Enter') go(); };
+}
+function telaTrocarPin(nome) {
+  setWho(nome);
+  app.innerHTML = `<div class="card"><h1>Crie sua senha pessoal</h1>
+    <p class="muted">Por segurança, troque a senha provisória por uma senha só sua, com 6 números. Não conte essa senha para ninguém: ela vale como sua assinatura.</p>
+    <label>Senha provisória</label><input id="a" class="pin" type="password" inputmode="numeric" maxlength="6">
+    <label>Nova senha</label><input id="n1" class="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password">
+    <label>Repita a nova senha</label><input id="n2" class="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password">
+    <div id="m"></div><button class="full" id="ok">Salvar senha</button></div>`;
+  $('#ok').onclick = async () => {
+    if ($('#n1').value !== $('#n2').value) return msg($('#m'), 'As senhas não são iguais.');
+    try { await api('/api/func/pin', { body: { atual: $('#a').value, novo: $('#n1').value } }); telaEntregas(nome); } catch (e) { msg($('#m'), e.message); }
+  };
+}
+async function telaEntregas(nome) {
+  setWho(nome);
+  app.innerHTML = '<p class="muted">Carregando…</p>';
+  let lista, treinos;
+  try { [lista, treinos] = await Promise.all([api('/api/func/entregas'), api('/api/func/treinamentos')]); } catch (e) { return telaLoginFunc(); }
+  const pend = lista.filter((e) => e.status === 'pendente'), feitas = lista.filter((e) => e.status === 'assinada');
+  const tPend = treinos.filter((t) => t.status === 'pendente'), tFeitos = treinos.filter((t) => t.status === 'assinado');
+  app.innerHTML = `<h1>Olá, ${esc(nome.split(' ')[0].charAt(0) + nome.split(' ')[0].slice(1).toLowerCase())}</h1>
+    ${pend.length || tPend.length ? '' : '<div class="card"><p>Você não tem nada para confirmar agora. ✔</p></div>'}
+    ${pend.map((e) => `<div class="card"><h2>Entrega de EPI · ${br(e.data_entrega)} <span class="tag pendente">aguardando sua assinatura</span></h2>
+      ${e.itens.map((i) => `<div class="item"><span>${esc(i.descricao)}<br><small class="muted">CA ${esc(i.ca || 'N/A')}</small></span><b>${i.quantidade} un.</b></div>`).join('')}
+      <button class="full" data-id="${e.id}">Conferir e assinar</button></div>`).join('')}
+    ${tPend.map((t) => `<div class="card"><h2>Treinamento · ${br(t.data)} <span class="tag pendente">confirmar presença</span></h2>
+      <p style="margin:0 0 4px"><b>${esc(t.titulo)}</b></p><p class="muted" style="margin:0">${t.carga_horaria ? String(t.carga_horaria).replace('.', ',') + ' h · ' : ''}${esc(t.instrutor || '')}</p>
+      <button class="full" data-t="${t.id}">Ler e confirmar presença</button></div>`).join('')}
+    ${feitas.length ? `<div class="card"><h2>Entregas assinadas</h2>${feitas.map((e) => `<div class="item"><span>${br(e.data_entrega)} · ${e.itens.length} itens</span><a href="/ficha/${e.id}">ver ficha</a></div>`).join('')}</div>` : ''}
+    ${tFeitos.length ? `<div class="card"><h2>Treinamentos concluídos</h2>${tFeitos.map((t) => `<div class="item"><span>${br(t.data)} · ${esc(t.titulo)}</span><a href="/treinamento/${t.id}" style="white-space:nowrap">ver registro</a></div>`).join('')}</div>` : ''}`;
+  app.querySelectorAll('button[data-id]').forEach((b) => b.onclick = () => telaAssinar(nome, lista.find((x) => x.id == b.dataset.id)));
+  app.querySelectorAll('button[data-t]').forEach((b) => b.onclick = () => telaTreino(nome, treinos.find((x) => x.id == b.dataset.t)));
+}
+const blocoAssinatura = (textoFoto) => `<div class="card"><h2>Sua assinatura</h2><div class="sig-wrap"><canvas id="sig"></canvas><span>Assine aqui com o dedo</span></div>
+    <button class="sec small" id="limpar" style="margin-top:8px">Limpar</button></div>
+  <div class="card"><h2>Foto de confirmação</h2><p class="muted">${textoFoto}</p>
+    <div class="photo"><img id="prev" alt=""><div><input type="file" id="foto" accept="image/*" capture="user" class="hide"><button class="sec" id="tirar">Tirar foto</button></div></div></div>
+  <div id="m"></div>`;
+// liga o quadro de assinatura, a foto e a localização; devolve os dados ou uma mensagem de erro
+function ativarAssinatura() {
+  const cv = $('#sig'), ctx = cv.getContext('2d'); let drawing = false, tem = false, last;
+  const r = cv.getBoundingClientRect(), d = devicePixelRatio || 1;
+  cv.width = r.width * d; cv.height = r.height * d; ctx.setTransform(d, 0, 0, d, 0, 0);
+  ctx.lineWidth = 2.4; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#0b1a6b';
+  const pos = (ev) => { const b = cv.getBoundingClientRect(); return [ev.clientX - b.left, ev.clientY - b.top]; };
+  cv.onpointerdown = (ev) => { ev.preventDefault(); drawing = true; last = pos(ev); cv.setPointerCapture(ev.pointerId); };
+  cv.onpointermove = (ev) => { if (!drawing) return; const p = pos(ev); ctx.beginPath(); ctx.moveTo(...last); ctx.lineTo(...p); ctx.stroke(); last = p; tem = true; };
+  cv.onpointerup = cv.onpointercancel = () => drawing = false;
+  $('#limpar').onclick = () => { ctx.clearRect(0, 0, cv.width, cv.height); tem = false; };
+  let foto = null;
+  $('#tirar').onclick = () => $('#foto').click();
+  $('#foto').onchange = async () => {
+    const f = $('#foto').files[0]; if (!f) return;
+    const img = await createImageBitmap(f); const k = Math.min(1, 640 / Math.max(img.width, img.height));
+    const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); foto = c.toDataURL('image/jpeg', 0.75); $('#prev').src = foto; $('#tirar').textContent = 'Tirar outra';
+  };
+  let geo = {};
+  try { navigator.geolocation?.getCurrentPosition((p) => geo = { lat: p.coords.latitude, lng: p.coords.longitude, precisao: p.coords.accuracy }, () => {}, { enableHighAccuracy: true, timeout: 15000 }); } catch {}
+  return () => {
+    if (!tem) return { erro: 'Faça sua assinatura no quadro.' };
+    if (!foto) return { erro: 'Tire a foto de confirmação.' };
+    const out = document.createElement('canvas'); out.width = cv.width; out.height = cv.height; const o = out.getContext('2d');
+    o.fillStyle = '#fff'; o.fillRect(0, 0, out.width, out.height); o.drawImage(cv, 0, 0);
+    return { assinatura: out.toDataURL('image/png'), foto, ...geo };
+  };
+}
+async function enviarAssinatura(url, dados, okHtml, nome) {
+  $('#enviar').disabled = true; $('#enviar').textContent = 'Enviando…';
+  try {
+    await api(url, { body: { aceite: true, ...dados } });
+    app.innerHTML = `<div class="card" style="text-align:center">${okHtml}<button class="full" id="fim">Concluir</button></div>`;
+    $('#fim').onclick = () => telaEntregas(nome); scrollTo(0, 0);
+  } catch (err) { msg($('#m'), err.message); $('#enviar').disabled = false; $('#enviar').textContent = 'Assinar e enviar'; }
+}
+function telaAssinar(nome, e) {
+  app.innerHTML = `<h1>Confirmar recebimento</h1>
+  <div class="card"><h2>Itens recebidos em ${br(e.data_entrega)}</h2>
+    ${e.itens.map((i) => `<div class="item"><span>${esc(i.descricao)}<br><small class="muted">CA ${esc(i.ca || 'N/A')}</small></span><b>${i.quantidade} un.</b></div>`).join('')}
+    <p class="muted">Entregue por: ${esc(e.entregue_por)}</p></div>
+  <div class="card"><h2>Termo de responsabilidade</h2><div class="termo">
+    Declaro que recebi gratuitamente os equipamentos e materiais de proteção acima relacionados, em condições adequadas de utilização, bem como as orientações necessárias quanto ao seu uso, conservação e descarte.<br><br><b>Comprometo-me a:</b><br>
+    • Utilizar corretamente os equipamentos de proteção durante a execução das minhas atividades, conforme os riscos ocupacionais e as orientações da empresa.<br>
+    • Cumprir as normas de segurança, higiene e biossegurança da empresa e da unidade onde presto serviços.<br>
+    • Comunicar imediatamente ao responsável qualquer dano, irregularidade ou necessidade de substituição.<br>
+    • Realizar o descarte adequado dos materiais descartáveis, respeitando os protocolos da unidade.<br>
+    • Não reutilizar materiais de uso único.<br>
+    • Cumprir as disposições aplicáveis das Normas Regulamentadoras NR-06 e NR-32.<br><br>
+    Declaro estar ciente de que o descumprimento injustificado das normas de segurança poderá resultar em medidas disciplinares, conforme a legislação vigente.</div>
+    <label class="check"><input type="checkbox" id="aceite"><span>Recebi os itens acima e concordo com o termo de responsabilidade.</span></label></div>
+  ${blocoAssinatura('Tire uma foto sua <b>segurando os EPIs que recebeu</b>, com o rosto aparecendo. Ela comprova quem recebeu e o que foi recebido.')}
+  <button class="full" id="enviar">Assinar e enviar</button>
+  <button class="full sec" id="voltar">Voltar</button>`;
+  $('#voltar').onclick = () => telaEntregas(nome);
+  const coletar = ativarAssinatura();
+  $('#enviar').onclick = () => {
+    if (!$('#aceite').checked) return msg($('#m'), 'Marque que recebeu os itens e concorda com o termo.');
+    const d = coletar(); if (d.erro) return msg($('#m'), d.erro);
+    enviarAssinatura(`/api/func/entregas/${e.id}/assinar`, d, `<h1>Recebimento confirmado ✔</h1><p>Sua assinatura foi registrada com data e hora.</p>
+      <a href="/ficha/${e.id}"><button class="full sec">Ver minha ficha</button></a>`, nome);
+  };
+}
+function telaTreino(nome, t) {
+  app.innerHTML = `<h1>Confirmar presença</h1>
+  <div class="card"><h2>${esc(t.titulo)}</h2>
+    <p class="muted" style="margin-top:0">${br(t.data)}${t.carga_horaria ? ' · ' + String(t.carga_horaria).replace('.', ',') + ' h' : ''}${t.instrutor ? ' · Instrutor: ' + esc(t.instrutor) : ''}${t.local ? ' · ' + esc(t.local) : ''}</p>
+    ${t.conteudo ? `<div class="termo" style="white-space:pre-line">${esc(t.conteudo)}</div>` : ''}
+    <label class="check"><input type="checkbox" id="aceite"><span>Declaro que participei deste treinamento, recebi as orientações e tive a oportunidade de esclarecer minhas dúvidas, comprometendo-me a aplicar o conteúdo nas minhas atividades.</span></label></div>
+  ${blocoAssinatura('Tire uma foto do seu rosto agora. Ela comprova que foi você quem confirmou a presença.')}
+  <button class="full" id="enviar">Assinar e enviar</button>
+  <button class="full sec" id="voltar">Voltar</button>`;
+  $('#voltar').onclick = () => telaEntregas(nome);
+  const coletar = ativarAssinatura();
+  $('#enviar').onclick = () => {
+    if (!$('#aceite').checked) return msg($('#m'), 'Marque a declaração de participação.');
+    const d = coletar(); if (d.erro) return msg($('#m'), d.erro);
+    enviarAssinatura(`/api/func/treinamentos/${t.id}/assinar`, d, `<h1>Presença confirmada ✔</h1><p>Sua participação no treinamento foi registrada com data e hora.</p>
+      <a href="/treinamento/${t.id}"><button class="full sec">Ver meu registro</button></a>`, nome);
+  };
+}
+
+// ================= ADMIN =================
+function telaLoginAdmin() {
+  setWho('');
+  app.innerHTML = `<div class="card"><h1>Administração · EPI</h1>
+    <label>E-mail</label><input id="em" type="email" autocomplete="username">
+    <label>Senha</label><input id="se" type="password" autocomplete="current-password">
+    <div id="m"></div><button class="full" id="ok">Entrar</button></div>`;
+  const go = async () => { try { const r = await api('/api/admin/login', { body: { email: $('#em').value, senha: $('#se').value } }); adminHome(r.nome); } catch (e) { msg($('#m'), e.message); } };
+  $('#ok').onclick = go; $('#se').onkeydown = (e) => { if (e.key === 'Enter') go(); };
+}
+let ADMIN_NOME = '';
+function adminHome(nome, aba = 'entregas') {
+  ADMIN_NOME = nome; setWho(nome);
+  app.innerHTML = `<div class="tabs">${[['entregas', 'Entregas'], ['nova', 'Nova entrega'], ['trein', 'Treinamentos'], ['func', 'Funcionários'], ['epis', 'EPIs'], ['aud', 'Auditoria']].map(([k, l]) => `<button data-a="${k}" class="${k === aba ? 'on' : ''}">${l}</button>`).join('')}</div><div id="v"></div>`;
+  app.querySelectorAll('.tabs button').forEach((b) => b.onclick = () => adminHome(nome, b.dataset.a));
+  ({ entregas: abaEntregas, nova: abaNova, trein: abaTrein, func: abaFunc, epis: abaEpis, aud: abaAud })[aba]($('#v'));
+}
+async function abaEntregas(v) {
+  const mes = sessionStorage.getItem('mes') || today().slice(0, 7);
+  v.innerHTML = `<div class="card"><div class="row"><div><label>Mês</label><input type="month" id="mes" value="${mes}"></div>
+    <div><label>Situação</label><select id="st"><option value="">Todas</option><option value="pendente">Pendentes</option><option value="assinada">Assinadas</option><option value="cancelada">Canceladas</option></select></div></div></div>
+    <div class="card" id="lst">Carregando…</div>`;
+  const load = async () => {
+    sessionStorage.setItem('mes', $('#mes').value);
+    const q = new URLSearchParams({ mes: $('#mes').value }); if ($('#st').value) q.set('status', $('#st').value);
+    const rows = await api('/api/entregas?' + q);
+    if (!$('#lst')) return;
+    const p = rows.filter((r) => r.status === 'pendente').length, a = rows.filter((r) => r.status === 'assinada').length;
+    $('#lst').innerHTML = `<p class="muted">${a} assinadas · ${p} pendentes</p>` + (rows.length ? `<table><tr><th>Data</th><th>Funcionário</th><th>Itens</th><th>Situação</th><th></th></tr>
+      ${rows.map((r) => `<tr><td>${br(r.data_entrega)}</td><td>${esc(r.nome)}</td><td class="muted">${esc(r.itens)}</td><td><span class="tag ${r.status}">${r.status}</span></td>
+      <td><a href="/ficha/${r.id}" target="_blank">ficha</a>${r.status === 'pendente' ? ` · <a href="#" data-c="${r.id}" style="color:var(--err)">cancelar</a>` : ''}</td></tr>`).join('')}</table>` : '<p>Nenhuma entrega neste mês.</p>');
+    $('#lst').querySelectorAll('[data-c]').forEach((x) => x.onclick = async (ev) => { ev.preventDefault(); const mot = prompt('Motivo do cancelamento:'); if (mot === null) return; try { await api(`/api/entregas/${x.dataset.c}/cancelar`, { body: { motivo: mot } }); load(); } catch (e) { alert(e.message); } });
+  };
+  $('#mes').onchange = $('#st').onchange = load; load();
+}
+async function abaNova(v) {
+  const [funcs, epis] = await Promise.all([api('/api/funcionarios'), api('/api/epis')]);
+  const ativos = funcs.filter((f) => f.ativo), ep = epis.filter((e) => e.ativo);
+  v.innerHTML = `<div class="card"><h2>Nova entrega</h2>
+    <div class="row"><div><label>Data da entrega</label><input type="date" id="data" value="${today()}"></div>
+    <div><label>Unidade</label><select id="un"><option value="">Usar a do cadastro</option><option>HSE</option><option>Lacmar</option><option>Natus</option></select></div></div>
+    <label>EPIs entregues</label>${ep.length ? ep.map((e) => `<div class="epi-line"><label><input type="checkbox" class="ep" value="${e.id}" checked>${esc(e.descricao)} <small class="muted">CA ${esc(e.ca)}</small></label>
+      <input type="number" min="1" value="1" class="q" data-e="${e.id}"><select class="mo" data-e="${e.id}">${Object.entries(MOTIVOS).map(([k, l]) => `<option value="${k}" ${k === 'R' ? 'selected' : ''}>${l}</option>`).join('')}</select></div>`).join('') : '<p class="msg info">Cadastre os EPIs primeiro.</p>'}
+    <label>Funcionários <a href="#" id="todos" style="font-size:13px">marcar todos</a></label>
+    <div class="list-sel">${ativos.map((f) => `<label><input type="checkbox" class="fu" value="${f.id}">${esc(f.nome)} <small class="muted">${esc(f.funcao || '')}</small></label>`).join('')}</div>
+    <div id="m"></div><button class="full" id="ok">Criar entregas para assinatura</button>
+    <p class="muted">Cada funcionário marcado recebe uma entrega pendente. Ele assina no próprio celular, entrando com CPF e senha.</p></div>`;
+  $('#todos').onclick = (e) => { e.preventDefault(); const all = [...v.querySelectorAll('.fu')]; const on = all.some((x) => !x.checked); all.forEach((x) => x.checked = on); };
+  const enviar = async (ignorar) => {
+    const itens = [...v.querySelectorAll('.ep:checked')].map((c) => ({ epi_id: +c.value, quantidade: +v.querySelector(`.q[data-e="${c.value}"]`).value, motivo: v.querySelector(`.mo[data-e="${c.value}"]`).value }));
+    const fs = [...v.querySelectorAll('.fu:checked')].map((c) => +c.value);
+    try { const r = await api('/api/entregas', { body: { data: $('#data').value, unidade: $('#un').value, itens, funcionarios: fs, ignorar_ca_vencido: ignorar } }); msg($('#m'), `${r.criadas} entrega(s) criada(s). Avise os funcionários para assinarem pelo celular.`, 'ok'); v.querySelectorAll('.fu').forEach((x) => x.checked = false); }
+    catch (e) { if (e.status === 409 && confirm(e.message + '\n\nCriar mesmo assim?')) return enviar(true); msg($('#m'), e.message); }
+  };
+  $('#ok').onclick = () => enviar(false);
+}
+const MODELOS_TREINO = {
+  epi: { titulo: 'Uso correto de EPIs (NR-6)', carga: '1', conteudo: '• O que é EPI e por que usar\n• EPIs da função: máscara, touca, propé e avental descartáveis\n• Como colocar e retirar sem se contaminar\n• Guarda, conservação, troca e descarte\n• Responsabilidades do empregado e da empresa (NR-6)\n• Como pedir reposição e comunicar dano ou perda' },
+  bio: { titulo: 'Biossegurança em serviços de saúde (NR-32)', carga: '2', conteudo: '• Riscos biológicos nas unidades atendidas\n• Higienização das mãos\n• Paramentação e desparamentação\n• Descarte de materiais de uso único\n• Conduta em caso de acidente com material biológico\n• Regras da unidade onde o serviço é prestado' },
+  integ: { titulo: 'Integração de novo colaborador', carga: '2', conteudo: '• Apresentação da HD Info e dos clientes atendidos\n• Normas internas e conduta nas unidades\n• Segurança no trabalho e uso de EPIs\n• Uso do app para entregas e treinamentos' },
+};
+async function abaTrein(v) {
+  const [lista, funcs] = await Promise.all([api('/api/treinamentos'), api('/api/funcionarios')]);
+  const ativos = funcs.filter((f) => f.ativo);
+  v.innerHTML = `<div class="card"><h2>Novo treinamento</h2>
+    <p class="muted" style="margin:0 0 6px">Modelos: <a href="#" data-mod="epi">Uso de EPIs</a> · <a href="#" data-mod="bio">Biossegurança</a> · <a href="#" data-mod="integ">Integração</a></p>
+    <label>Título</label><input id="tt">
+    <div class="row"><div><label>Data</label><input type="date" id="td" value="${today()}"></div><div><label>Carga horária (h)</label><input id="tc" inputmode="decimal" placeholder="Ex.: 1,5"></div></div>
+    <div class="row"><div><label>Instrutor</label><input id="ti" value="${esc(ADMIN_NOME)}"></div><div><label>Local</label><input id="tl" placeholder="Ex.: Sede HD Info / Lacmar"></div></div>
+    <label>Conteúdo programático</label><textarea id="tx" rows="6" style="width:100%;font-size:16px;padding:10px 12px;border:1px solid #c9ccd6;border-radius:10px;font-family:inherit"></textarea>
+    <label>Participantes <a href="#" id="todos" style="font-size:13px">marcar todos</a></label>
+    <div class="list-sel">${ativos.map((f) => `<label><input type="checkbox" class="fu" value="${f.id}">${esc(f.nome)} <small class="muted">${esc(f.funcao || '')}</small></label>`).join('')}</div>
+    <div id="m"></div><button class="full" id="ok">Criar treinamento</button>
+    <p class="muted">Cada participante confirma a presença no próprio celular, a partir da data do treinamento, com assinatura e foto.</p></div>
+    <div class="card"><h2>Treinamentos</h2>${lista.length ? `<table><tr><th>Data</th><th>Treinamento</th><th>Presenças</th></tr>
+    ${lista.map((t) => `<tr style="${t.status === 'cancelado' ? 'opacity:.5' : ''}"><td>${br(t.data)}</td><td>${esc(t.titulo)}<br><small class="muted">${t.carga_horaria ? String(t.carga_horaria).replace('.', ',') + ' h · ' : ''}${esc(t.instrutor || '')}${t.status === 'cancelado' ? ' · cancelado' : ''}</small>
+      <br><a href="#" data-ver="${t.id}">ver</a> · <a href="/presenca/${t.id}" target="_blank">lista de presença</a>${t.status === 'ativo' && !t.assinados ? ` · <a href="#" data-cx="${t.id}" style="color:var(--err)">cancelar</a>` : ''}</td>
+      <td><span class="tag ${t.assinados === t.total ? 'assinada' : 'pendente'}">${t.assinados}/${t.total}</span></td></tr>`).join('')}</table>` : '<p>Nenhum treinamento ainda.</p>'}</div>
+    <div id="det"></div>`;
+  v.querySelectorAll('[data-mod]').forEach((a) => a.onclick = (e) => { e.preventDefault(); const m = MODELOS_TREINO[a.dataset.mod]; $('#tt').value = m.titulo; $('#tc').value = m.carga; $('#tx').value = m.conteudo; });
+  $('#todos').onclick = (e) => { e.preventDefault(); const all = [...v.querySelectorAll('.fu')]; const on = all.some((x) => !x.checked); all.forEach((x) => x.checked = on); };
+  $('#ok').onclick = async () => {
+    try {
+      const r = await api('/api/treinamentos', { body: { titulo: $('#tt').value, data: $('#td').value, carga_horaria: $('#tc').value, instrutor: $('#ti').value, local: $('#tl').value, conteudo: $('#tx').value, funcionarios: [...v.querySelectorAll('.fu:checked')].map((c) => +c.value) } });
+      await abaTrein(v); msg($('#m'), `Treinamento criado para ${r.participantes} participante(s). Avise a equipe para confirmar a presença pelo celular.`, 'ok');
+    } catch (e) { msg($('#m'), e.message); }
+  };
+  v.querySelectorAll('[data-cx]').forEach((a) => a.onclick = async (e) => { e.preventDefault(); if (!confirm('Cancelar este treinamento?')) return; try { await api(`/api/treinamentos/${a.dataset.cx}/cancelar`, { body: {} }); abaTrein(v); } catch (err) { alert(err.message); } });
+  v.querySelectorAll('[data-ver]').forEach((a) => a.onclick = async (e) => {
+    e.preventDefault(); const t = await api(`/api/treinamentos/${a.dataset.ver}`);
+    $('#det').innerHTML = `<div class="card"><h2>${esc(t.titulo)} · ${br(t.data)}</h2><table><tr><th>Participante</th><th>Situação</th><th></th></tr>
+      ${t.participantes.map((p) => `<tr><td>${esc(p.nome)}<br><small class="muted">${esc(p.funcao || '')}</small></td><td><span class="tag ${p.status === 'assinado' ? 'assinada' : 'pendente'}">${p.status === 'assinado' ? 'presente' : 'pendente'}</span></td>
+      <td><a href="/treinamento/${p.id}" target="_blank">registro</a></td></tr>`).join('')}</table></div>`;
+    $('#det').scrollIntoView({ behavior: 'smooth' });
+  });
+}
+function mostrarPin(nome, pin) {
+  const m = modal(`<h2>Senha provisória</h2><p>${esc(nome)}</p><div class="big">${pin}</div>
+    <p class="muted">Passe essa senha ao funcionário pessoalmente. No primeiro acesso ele cria a própria senha. Ela não aparece de novo.</p><button class="full" id="fx">Anotei</button>`);
+  $('#fx', m).onclick = () => m.remove();
+}
+async function abaFunc(v) {
+  const funcs = await api('/api/funcionarios');
+  v.innerHTML = `<div class="card"><h2>Novo funcionário</h2><div class="row"><div><label>Nome completo</label><input id="nome"></div><div><label>CPF</label><input id="cpf" inputmode="numeric"></div></div>
+    <div class="row"><div><label>Função</label><input id="fn"></div><div><label>Admissão</label><input type="date" id="adm"></div><div><label>Unidade</label><select id="un"><option value="">—</option><option>HSE</option><option>Lacmar</option><option>Natus</option></select></div></div>
+    <div id="m"></div><button class="full" id="add">Cadastrar</button></div>
+    <div class="card"><h2>Funcionários (${funcs.filter((f) => f.ativo).length} ativos)</h2><table><tr><th>Nome</th><th>Unidade</th><th>Acesso</th><th></th></tr>
+    ${funcs.map((f) => `<tr style="${f.ativo ? '' : 'opacity:.5'}"><td>${esc(f.nome)}<br><small class="muted">${esc(f.cpf)} · ${esc(f.funcao || '')}</small></td>
+      <td><select class="uns" data-id="${f.id}">${['', 'HSE', 'Lacmar', 'Natus'].map((u) => `<option ${u === (f.unidade || '') ? 'selected' : ''} value="${u}">${u || '—'}</option>`).join('')}</select></td>
+      <td>${f.pin_provisorio ? '<span class="tag pendente">1º acesso</span>' : '<span class="tag assinada">ativo</span>'}</td>
+      <td><button class="sec small" data-pin="${f.id}">Nova senha</button> <button class="${f.ativo ? 'danger' : 'sec'} small" data-at="${f.id}">${f.ativo ? 'Desativar' : 'Reativar'}</button></td></tr>`).join('')}</table></div>`;
+  $('#add').onclick = async () => {
+    try { const r = await api('/api/funcionarios', { body: { nome: $('#nome').value, cpf: $('#cpf').value, funcao: $('#fn').value, admissao: $('#adm').value, unidade: $('#un').value } }); mostrarPin($('#nome').value.toUpperCase(), r.pin_provisorio); abaFunc(v); }
+    catch (e) { msg($('#m'), e.message); }
+  };
+  const salvar = (f, patch) => api(`/api/funcionarios/${f.id}`, { method: 'PUT', body: { ...f, ...patch } });
+  v.querySelectorAll('.uns').forEach((s) => s.onchange = () => salvar(funcs.find((f) => f.id == s.dataset.id), { unidade: s.value }));
+  v.querySelectorAll('[data-at]').forEach((b) => b.onclick = async () => { const f = funcs.find((x) => x.id == b.dataset.at); if (f.ativo && !confirm(`Desativar ${f.nome}?`)) return; await salvar(f, { ativo: !f.ativo }); abaFunc(v); });
+  v.querySelectorAll('[data-pin]').forEach((b) => b.onclick = async () => { const f = funcs.find((x) => x.id == b.dataset.pin); if (!confirm(`Gerar nova senha provisória para ${f.nome}? A senha atual deixa de valer.`)) return; const r = await api(`/api/funcionarios/${f.id}/nova-senha`, { body: {} }); mostrarPin(f.nome, r.pin_provisorio); abaFunc(v); });
+}
+async function abaEpis(v) {
+  const epis = await api('/api/epis');
+  const hoje = today();
+  v.innerHTML = `<div class="card"><h2>Novo EPI</h2><div class="row"><div><label>Descrição</label><input id="d" placeholder="Ex.: Máscara descartável"></div><div><label>Nº do CA</label><input id="ca" placeholder="N/A se não tiver"></div><div><label>Validade do CA</label><input type="date" id="va"></div></div>
+    <div id="m"></div><button class="full" id="add">Cadastrar EPI</button></div>
+    <div class="card"><h2>EPIs</h2><table><tr><th>Descrição</th><th>CA</th><th>Validade do CA</th><th></th></tr>
+    ${epis.map((e) => `<tr style="${e.ativo ? '' : 'opacity:.5'}"><td><input value="${esc(e.descricao)}" data-f="descricao" data-id="${e.id}"></td><td><input value="${esc(e.ca)}" data-f="ca" data-id="${e.id}" style="width:110px"></td>
+      <td><input type="date" value="${e.validade_ca || ''}" data-f="validade_ca" data-id="${e.id}">${e.validade_ca && e.validade_ca < hoje ? '<br><span class="tag pendente">vencido</span>' : ''}</td>
+      <td><button class="sec small" data-s="${e.id}">Salvar</button> <button class="small ${e.ativo ? 'danger' : 'sec'}" data-at="${e.id}">${e.ativo ? 'Desativar' : 'Reativar'}</button></td></tr>`).join('')}</table></div>`;
+  $('#add').onclick = async () => { try { await api('/api/epis', { body: { descricao: $('#d').value, ca: $('#ca').value, validade_ca: $('#va').value } }); abaEpis(v); } catch (e) { msg($('#m'), e.message); } };
+  const val = (id) => { const o = { ...epis.find((x) => x.id == id) }; v.querySelectorAll(`[data-id="${id}"]`).forEach((i) => o[i.dataset.f] = i.value); return o; };
+  v.querySelectorAll('[data-s]').forEach((b) => b.onclick = async () => { await api(`/api/epis/${b.dataset.s}`, { method: 'PUT', body: val(b.dataset.s) }); abaEpis(v); });
+  v.querySelectorAll('[data-at]').forEach((b) => b.onclick = async () => { const o = val(b.dataset.at); o.ativo = !o.ativo; await api(`/api/epis/${b.dataset.at}`, { method: 'PUT', body: o }); abaEpis(v); });
+}
+async function abaAud(v) {
+  const rows = await api('/api/admin/auditoria');
+  v.innerHTML = `<div class="card"><h2>Registro de atividades</h2><p class="muted">Tudo o que acontece no sistema fica registrado aqui (últimos 300 eventos).</p><table><tr><th>Quando</th><th>Quem</th><th>Ação</th></tr>
+    ${rows.map((r) => `<tr><td class="muted">${new Date(r.quando + 'Z').toLocaleString('pt-BR')}</td><td>${esc(r.quem)}</td><td>${esc(r.acao)}</td></tr>`).join('')}</table></div>`;
+}
+
+// ================= início =================
+(async () => {
+  const me = await api('/api/me').catch(() => ({}));
+  if (IS_ADMIN) return me.tipo === 'admin' ? adminHome(me.nome) : telaLoginAdmin();
+  if (me.tipo === 'func') return me.trocar_pin ? telaTrocarPin(me.nome) : telaEntregas(me.nome);
+  telaLoginFunc();
+})();
+</script>
+</body>
+</html>

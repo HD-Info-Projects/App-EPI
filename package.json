@@ -1,0 +1,9 @@
+{
+  "name": "hdinfo-epi",
+  "version": "1.0.0",
+  "private": true,
+  "description": "HD Info - controle de entrega de EPI com assinatura eletrônica",
+  "main": "server.js",
+  "engines": { "node": ">=22.5" },
+  "scripts": { "start": "node --no-warnings server.js", "importar": "node --no-warnings importar.js" }
+}
